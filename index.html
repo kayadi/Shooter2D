@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>RETRO SHOCK: Top-Down Shooter</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      background: linear-gradient(145deg, #0a0f1e 0%, #03060c 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Courier New', 'VT323', monospace;
+      overflow: hidden;
+    }
+
+    .game-container {
+      position: relative;
+      border-radius: 28px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.6);
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    canvas {
+      display: block;
+      margin: 0 auto;
+      border-radius: 20px;
+      box-shadow: 0 0 0 3px #6b4e2e, 0 0 0 6px #2c1e12;
+      cursor: crosshair;
+    }
+
+    /* retro UI panel */
+    .info-panel {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: #000000aa;
+      backdrop-filter: blur(4px);
+      padding: 8px 16px;
+      border-radius: 40px;
+      font-weight: bold;
+      color: #f0e6a0;
+      text-shadow: 0 0 3px #ff9f00;
+      font-size: 1.2rem;
+      letter-spacing: 1px;
+      pointer-events: none;
+      border-left: 4px solid #ffb347;
+      font-family: monospace;
+      z-index: 10;
+    }
+
+    .level-badge {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: #1e1a0cbb;
+      padding: 6px 14px;
+      border-radius: 40px;
+      font-size: 1.3rem;
+      font-weight: bold;
+      color: #ffd966;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+      font-family: monospace;
+      border-right: 2px solid gold;
+      z-index: 10;
+    }
+
+    /* overlay menu */
+    .menu-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(8, 12, 20, 0.9);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      border-radius: 20px;
+      z-index: 20;
+      font-family: 'Courier New', monospace;
+      transition: 0.2s;
+    }
+
+    .menu-box {
+      background: #1f1a2e;
+      padding: 2rem 3rem;
+      text-align: center;
+      border: 2px solid #f5bc70;
+      border-radius: 32px;
+      box-shadow: 0 0 20px rgba(255, 180, 60, 0.5);
+      width: 80%;
+      max-width: 380px;
+    }
+
+    .menu-box h1 {
+      font-size: 2.8rem;
+      color: #ffcc66;
+      text-shadow: 4px 4px 0 #7a2e00;
+      margin-bottom: 1rem;
+      letter-spacing: 4px;
+    }
+
+    .menu-box p {
+      color: #dddd99;
+      margin: 0.5rem 0;
+      font-size: 1rem;
+    }
+
+    button {
+      background: #2b2b2b;
+      border: none;
+      font-family: 'Courier New', monospace;
+      font-weight: bold;
+      font-size: 1.3rem;
+      padding: 10px 24px;
+      margin-top: 20px;
+      border-radius: 60px;
+      color: #ffdfa5;
+      background: #3f2e1e;
+      box-shadow: 0 5px 0 #1b1309;
+      cursor: pointer;
+      transition: 0.07s linear;
+    }
+    button:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #1b1309;
+    }
+    .controls-info {
+      margin-top: 24px;
+      font-size: 0.8rem;
+      color: #b8af85;
+      border-top: 1px dashed #ffb34740;
+      padding-top: 16px;
+    }
+    .gameover-text {
+      color: #ff7760;
+      text-shadow: 2px 2px 0 #5a0000;
+      font-size: 2rem;
+      margin-bottom: 16px;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+<div class="game-container">
+  <canvas id="gameCanvas" width="1000" height="600"></canvas>
+  <div class="info-panel" id="healthPanel">❤️ HEALTH: 5</div>
+  <div class="level-badge" id="levelPanel">🌀 LVL 1 | KILLS 0/5</div>
+
+  <!-- MAIN MENU OVERLAY -->
+  <div id="menuOverlay" class="menu-overlay">
+    <div class="menu-box">
+      <h1>◢ RETRO SHOCK ◣</h1>
+      <p>🔫 top-down survivor</p>
+      <p>▼ click on enemies to shoot ▼</p>
+      <div class="controls-info">
+        🎮 ARROWS = MOVE &nbsp;&nbsp;| 🖱️ MOUSE = AIM + CLICK TO KILL<br>
+        💀 SURVIVE WAVES &nbsp;&nbsp;⚡ LEVEL UP
+      </div>
+      <button id="startBtn">▶ START GAME</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER PANEL (hidden initially) -->
+  <div id="gameOverlay" class="menu-overlay hidden">
+    <div class="menu-box">
+      <div class="gameover-text">💀 GAME OVER 💀</div>
+      <p id="finalLevelText">reached level 0</p>
+      <button id="restartBtn">🔁 RESTART</button>
+      <div class="controls-info">click restart to battle again</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function(){
+    // ----- CANVAS -----
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // ----- GAME DIMENSIONS -----
+    const W = 1000, H = 600;
+
+    // ----- GLOBAL STATE -----
+    let gameRunning = false;      // actual playing state
+    let animationId = null;
+    let gameLoopActive = false;
+
+    // ----- GAME OBJECTS -----
+    let player = {
+      x: W/2,
+      y: H/2,
+      radius: 20,
+      health: 5,
+      invincibleTimer: 0,   // frames left invincible
+      blink: 0
+    };
+    
+    let enemies = [];
+    let killsThisLevel = 0;
+    let currentLevel = 1;
+    let killsToAdvance = 5;       // level1: need 5 kills
+    let maxEnemies = 3;            // start with 3 max enemies
+    let baseEnemySpeed = 1.8;       // base speed (pixels per frame)
+    
+    // mouse coords for aiming (character & gun direction)
+    let mouseX = player.x, mouseY = player.y;
+    
+    // movement flags
+    const keys = {
+      ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false
+    };
+    
+    // movement speed
+    const PLAYER_SPEED = 4.8;
+    
+    // invincibility frames after hit
+    const INVINCIBLE_DURATION = 45;
+    
+    // cool extra effect: shot flash
+    let shotFlashTimer = 0;
+    let lastKillEffect = { active: false, x: 0, y: 0 };
+    
+    // walking animation cycle
+    let walkCycle = 0;
+    
+    // ---------- HELPER FUNCTIONS ----------
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+    
+    // spawn a single enemy at random edge, ensuring not overlapping player too much
+    function spawnSingleEnemy() {
+      let side = Math.floor(Math.random() * 4); // 0: left,1:right,2:top,3:bottom
+      let x, y;
+      const padding = 30;
+      if (side === 0) { // left edge
+        x = -padding;
+        y = Math.random() * H;
+      } else if (side === 1) { // right edge
+        x = W + padding;
+        y = Math.random() * H;
+      } else if (side === 2) { // top
+        x = Math.random() * W;
+        y = -padding;
+      } else { // bottom
+        x = Math.random() * W;
+        y = H + padding;
+      }
+      // clamp to avoid extreme edges but keep dynamic spawn
+      x = clamp(x, -40, W+40);
+      y = clamp(y, -40, H+40);
+      
+      // avoid instant collision on spawn: ensure distance > player radius + 35
+      let dx = x - player.x;
+      let dy = y - player.y;
+      let dist = Math.hypot(dx, dy);
+      if (dist < player.radius + 45) {
+        // respawn more far away
+        x = (x + W/2) / 2 + (Math.random() - 0.5) * 100;
+        y = (y + H/2) / 2 + (Math.random() - 0.5) * 100;
+        x = clamp(x, 20, W-20);
+        y = clamp(y, 20, H-20);
+      }
+      
+      enemies.push({
+        x: x,
+        y: y,
+        radius: 18,
+        color: `hsl(${Math.random() * 30 + 330}, 70%, 55%)`, // retro magenta/red vibe
+        pulse: 0
+      });
+    }
+    
+    // fill enemies to maxEnemies count
+    function refillEnemiesToMax() {
+      while (enemies.length < maxEnemies) {
+        spawnSingleEnemy();
+      }
+    }
+    
+    // clear & respawn wave based on current max & level
+    function resetEnemiesWave() {
+      enemies = [];
+      for(let i=0; i<maxEnemies; i++) {
+        spawnSingleEnemy();
+      }
+    }
+    
+    // level progression: called after kills threshold reached
+    function advanceLevel() {
+      currentLevel++;
+      // update kills needed: each level requires +2 kills (5,7,9,11...)
+      killsToAdvance = 5 + (currentLevel-1) * 2;
+      killsThisLevel = 0;
+      
+      // increase difficulty: more enemies & faster speed
+      maxEnemies = Math.min(12, 3 + Math.floor(currentLevel / 1.5));
+      baseEnemySpeed = Math.min(4.5, 1.8 + (currentLevel-1) * 0.32);
+      
+      // respawn enemies entirely for fresh wave + extra challenge
+      resetEnemiesWave();
+      // also give a tiny health bonus? not mandatory, but feels rewarding: +1 hp (max 8)
+      player.health = Math.min(8, player.health + 1);
+      // invincibility flash on level up
+      player.invincibleTimer = 10;
+      
+      updateUI();
+      // add cool effect: screen flash
+      shotFlashTimer = 8;
+    }
+    
+    // kill enemy & handle progression
+    function killEnemy(index) {
+      if (index < 0 || index >= enemies.length) return false;
+      // remove enemy
+      enemies.splice(index, 1);
+      killsThisLevel++;
+      
+      // add kill effect position (blood/shot)
+      lastKillEffect.active = true;
+      lastKillEffect.x = enemies[index]?.x || player.x;
+      lastKillEffect.y = enemies[index]?.y || player.y;
+      // gunshot flash effect
+      shotFlashTimer = 6;
+      
+      updateUI();
+      
+      // check level up condition
+      if (killsThisLevel >= killsToAdvance) {
+        advanceLevel();
+      } else {
+        // after kill, replenish enemies to keep pressure (if below max)
+        if (enemies.length < maxEnemies) {
+          spawnSingleEnemy();
+        }
+      }
+      return true;
+    }
+    
+    // update HTML panels
+    function updateUI() {
+      document.getElementById('healthPanel').innerHTML = `❤️ HEALTH: ${player.health}`;
+      let killsRemaining = killsToAdvance - killsThisLevel;
+      document.getElementById('levelPanel').innerHTML = `🌀 LVL ${currentLevel} | KILLS ${killsThisLevel}/${killsToAdvance}`;
+    }
+    
+    // reset full game state (start new game)
+    function resetAndStartGame() {
+      // reset player
+      player = {
+        x: W/2,
+        y: H/2,
+        radius: 20,
+        health: 5,
+        invincibleTimer: 0,
+        blink: 0
+      };
+      enemies = [];
+      currentLevel = 1;
+      killsThisLevel = 0;
+      killsToAdvance = 5;
+      maxEnemies = 3;
+      baseEnemySpeed = 1.8;
+      // spawn initial enemies
+      for(let i=0; i<maxEnemies; i++) {
+        spawnSingleEnemy();
+      }
+      // reset mouse pos
+      mouseX = player.x;
+      mouseY = player.y;
+      shotFlashTimer = 0;
+      lastKillEffect.active = false;
+      walkCycle = 0;
+      updateUI();
+      gameRunning = true;
+      
+      // hide both overlays
+      document.getElementById('menuOverlay').classList.add('hidden');
+      document.getElementById('gameOverlay').classList.add('hidden');
+    }
+    
+    // game over handler
+    function gameOver() {
+      if (!gameRunning) return;
+      gameRunning = false;
+      // show game over overlay with final level
+      document.getElementById('finalLevelText').innerHTML = `🏆 reached level ${currentLevel} | ${killsThisLevel}/${killsToAdvance} kills`;
+      document.getElementById('gameOverlay').classList.remove('hidden');
+    }
+    
+    // collision & damage logic
+    function handleCollisions() {
+      for(let i=0; i<enemies.length; i++) {
+        const e = enemies[i];
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = player.radius + e.radius;
+        if (dist < minDist) {
+          // collision!
+          if (player.invincibleTimer <= 0 && gameRunning) {
+            player.health--;
+            updateUI();
+            if (player.health <= 0) {
+              gameOver();
+              return;
+            }
+            player.invincibleTimer = INVINCIBLE_DURATION;
+            // knockback: push player away from enemy
+            const angle = Math.atan2(dy, dx);
+            const knock = 25;
+            player.x += Math.cos(angle) * knock;
+            player.y += Math.sin(angle) * knock;
+            // also push enemy opposite
+            e.x -= Math.cos(angle) * 18;
+            e.y -= Math.sin(angle) * 18;
+          }
+          // if invincible still, separate to avoid perma stuck
+          const overlap = minDist - dist;
+          const angle = Math.atan2(dy, dx);
+          const moveX = Math.cos(angle) * overlap;
+          const moveY = Math.sin(angle) * overlap;
+          if (!player.invincibleTimer) {
+            player.x += moveX;
+            player.y += moveY;
+          } else {
+            e.x -= moveX * 0.6;
+            e.y -= moveY * 0.6;
+          }
+        }
+      }
+      // boundary clamp player
+      player.x = clamp(player.x, player.radius, W - player.radius);
+      player.y = clamp(player.y, player.radius, H - player.radius);
+    }
+    
+    // enemy AI: move toward player with current speed
+    function updateEnemies() {
+      for(let i=0; i<enemies.length; i++) {
+        const e = enemies[i];
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const len = Math.hypot(dx, dy);
+        if (len > 0.01) {
+          const move = baseEnemySpeed;
+          e.x += (dx / len) * move;
+          e.y += (dy / len) * move;
+        }
+        // soft clamp enemies to avoid disappearing forever (keep in extended bounds)
+        e.x = clamp(e.x, -50, W+50);
+        e.y = clamp(e.y, -50, H+50);
+        // enemy pulse animation
+        e.pulse = (e.pulse || 0) + 0.1;
+      }
+    }
+    
+    // player movement using arrow keys
+    function updatePlayerMovement() {
+      let moveX = 0, moveY = 0;
+      if (keys.ArrowUp) moveY -= 1;
+      if (keys.ArrowDown) moveY += 1;
+      if (keys.ArrowLeft) moveX -= 1;
+      if (keys.ArrowRight) moveX += 1;
+      if (moveX !== 0 || moveY !== 0) {
+        const norm = Math.hypot(moveX, moveY);
+        moveX = moveX / norm;
+        moveY = moveY / norm;
+        player.x += moveX * PLAYER_SPEED;
+        player.y += moveY * PLAYER_SPEED;
+        // walking animation cycle
+        walkCycle = (walkCycle + 0.3) % (Math.PI * 2);
+      } else {
+        walkCycle = walkCycle * 0.95;
+      }
+      player.x = clamp(player.x, player.radius, W - player.radius);
+      player.y = clamp(player.y, player.radius, H - player.radius);
+    }
+    
+    // update invincibility timer
+    function updateInvincibility() {
+      if (player.invincibleTimer > 0) {
+        player.invincibleTimer--;
+      }
+    }
+    
+    // SHOOTING: point & click (enemy targeted)
+    function handleShoot(e) {
+      if (!gameRunning) return;
+      // get canvas relative click coordinates
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      let clickX = (e.clientX - rect.left) * scaleX;
+      let clickY = (e.clientY - rect.top) * scaleY;
+      clickX = clamp(clickX, 0, W);
+      clickY = clamp(clickY, 0, H);
+      
+      // find closest enemy within radius 28px (shoot precision)
+      let closestIdx = -1;
+      let minDist = 35; // max shooting range
+      for(let i=0; i<enemies.length; i++) {
+        const en = enemies[i];
+        const dx = clickX - en.x;
+        const dy = clickY - en.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = i;
+        }
+      }
+      if (closestIdx !== -1) {
+        killEnemy(closestIdx);
+        // muzzle flash / gunshot effect triggered
+        shotFlashTimer = 9;
+      } else {
+        // miss effect: small crosshair flash
+        shotFlashTimer = 4;
+      }
+    }
+    
+    // ----- DRAW EVERYTHING (RETRO SPRITES + ANIMATIONS) -----
+    function draw() {
+      if (!ctx) return;
+      ctx.clearRect(0, 0, W, H);
+      
+      // ---- GRID retro floor ----
+      ctx.fillStyle = "#11151f";
+      ctx.fillRect(0, 0, W, H);
+      for(let i = 0; i < W; i+=40){
+        ctx.beginPath();
+        ctx.strokeStyle = "#2a3a4a";
+        ctx.lineWidth = 1;
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, H);
+        ctx.stroke();
+        ctx.moveTo(0, i%H);
+        ctx.lineTo(W, i%H);
+        ctx.stroke();
+      }
+      
+      // ---- ENEMIES (retro animated) ----
+      for(let e of enemies) {
+        const pulseScale = 1 + Math.sin(e.pulse * 12) * 0.05;
+        ctx.save();
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = "#ff5e5e";
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius * pulseScale, 0, Math.PI*2);
+        ctx.fillStyle = e.color;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(e.x-4, e.y-4, 5, 0, Math.PI*2);
+        ctx.fillStyle = "#000000";
+        ctx.fill();
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.arc(e.x-6, e.y-6, 2, 0, Math.PI*2);
+        ctx.fill();
+        // angry retro brows
+        ctx.beginPath();
+        ctx.strokeStyle = "#ff2200";
+        ctx.lineWidth = 3;
+        ctx.moveTo(e.x-12, e.y-2);
+        ctx.lineTo(e.x-4, e.y-6);
+        ctx.moveTo(e.x+12, e.y-2);
+        ctx.lineTo(e.x+4, e.y-6);
+        ctx.stroke();
+        ctx.fillStyle = "#7a2e2e";
+        ctx.beginPath();
+        ctx.ellipse(e.x, e.y+6, 6, 4, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+      }
+      
+      // ---- PLAYER with gun & walking animation (retro hero) ----
+      const angleToMouse = Math.atan2(mouseY - player.y, mouseX - player.x);
+      ctx.save();
+      ctx.shadowBlur = 6;
+      ctx.shadowColor = "#fd9e4a";
+      ctx.translate(player.x, player.y);
+      ctx.rotate(angleToMouse);
+      // body (torso)
+      ctx.fillStyle = "#4c7a8a";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 18, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = "#d9b48b";
+      ctx.beginPath();
+      ctx.ellipse(-3, -6, 7, 8, 0, 0, Math.PI*2);
+      ctx.fill();
+      // helmet / hair
+      ctx.fillStyle = "#3a2819";
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 9, 7, 0, 0, Math.PI*2);
+      ctx.fill();
+      // eyes
+      ctx.fillStyle = "white";
+      ctx.beginPath();
+      ctx.arc(-4, -8, 2.5, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(4, -8, 2.5, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = "#0f0f1f";
+      ctx.beginPath();
+      ctx.arc(-4 + Math.sin(Date.now()*0.01)*0.5, -8, 1.2, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(4 + Math.sin(Date.now()*0.01)*0.5, -8, 1.2, 0, Math.PI*2);
+      ctx.fill();
+      
+      // GUN (dynamic)
+      ctx.beginPath();
+      ctx.moveTo(12, -2);
+      ctx.lineTo(30, -4);
+      ctx.lineTo(32, 2);
+      ctx.lineTo(12, 4);
+      ctx.fillStyle = "#4e3a2a";
+      ctx.fill();
+      ctx.fillStyle = "#8b6946";
+      ctx.fillRect(24, -2, 12, 6);
+      ctx.fillStyle = "#d0a04a";
+      ctx.beginPath();
+      ctx.rect(32, -1, 6, 4);
+      ctx.fill();
+      
+      // walking leg animation
+      ctx.rotate(-angleToMouse);
+      const legOffset = Math.sin(walkCycle * 2) * 5;
+      ctx.fillStyle = "#2a4f6e";
+      ctx.beginPath();
+      ctx.moveTo(-6, 10);
+      ctx.lineTo(-12 + legOffset*0.5, 18);
+      ctx.lineTo(-2, 16);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(6, 10);
+      ctx.lineTo(12 - legOffset*0.5, 18);
+      ctx.lineTo(2, 16);
+      ctx.fill();
+      ctx.restore();
+      
+      // invincibility blink effect
+      if (player.invincibleTimer > 0 && (Math.floor(Date.now() / 60) % 3 === 0)) {
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.radius+4, 0, Math.PI*2);
+        ctx.fillStyle = "#ffffaa80";
+        ctx.fill();
+      }
+      
+      // ---- muzzle / shot flash & kill effect ----
+      if (shotFlashTimer > 0) {
+        ctx.beginPath();
+        ctx.arc(player.x + Math.cos(angleToMouse)*20, player.y + Math.sin(angleToMouse)*20, 12, 0, Math.PI*2);
+        ctx.fillStyle = `rgba(255, 180, 30, ${shotFlashTimer/8})`;
+        ctx.fill();
+        shotFlashTimer--;
+      }
+      if (lastKillEffect.active) {
+        ctx.beginPath();
+        ctx.arc(lastKillEffect.x, lastKillEffect.y, 15, 0, Math.PI*2);
+        ctx.fillStyle = "#ff7744aa";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(lastKillEffect.x, lastKillEffect.y, 7, 0, Math.PI*2);
+        ctx.fillStyle = "#ff2200cc";
+        ctx.fill();
+        lastKillEffect.active = false;
+      }
+      
+      // ---- crosshair & retro vibe ----
+      ctx.beginPath();
+      ctx.strokeStyle = "#f0ff80";
+      ctx.lineWidth = 2;
+      ctx.moveTo(mouseX-10, mouseY);
+      ctx.lineTo(mouseX-4, mouseY);
+      ctx.moveTo(mouseX+4, mouseY);
+      ctx.lineTo(mouseX+10, mouseY);
+      ctx.moveTo(mouseX, mouseY-10);
+      ctx.lineTo(mouseX, mouseY-4);
+      ctx.moveTo(mouseX, mouseY+4);
+      ctx.lineTo(mouseX, mouseY+10);
+      ctx.stroke();
+      
+      // mini reticle
+      ctx.beginPath();
+      ctx.arc(mouseX, mouseY, 6, 0, Math.PI*2);
+      ctx.strokeStyle = "#ffcc77";
+      ctx.stroke();
+    }
+    
+    // main game update (physics and logic)
+    function gameUpdate() {
+      if (!gameRunning) return;
+      updatePlayerMovement();
+      updateEnemies();
+      handleCollisions();
+      updateInvincibility();
+      // if player died during collision, gameRunning turned false
+      if (player.health <= 0) {
+        gameRunning = false;
+        gameOver();
+      }
+    }
+    
+    // ---- animation loop ----
+    function animate() {
+      if (gameRunning) {
+        gameUpdate();
+      }
+      // update mouse coordinates for aiming
+      const updateMouseAim = (e) => {
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        let canvasX = (e.clientX - rect.left) * scaleX;
+        let canvasY = (e.clientY - rect.top) * scaleY;
+        if (canvasX >= 0 && canvasX <= W && canvasY >=0 && canvasY <= H) {
+          mouseX = canvasX;
+          mouseY = canvasY;
+        }
+      };
+      canvas.addEventListener('mousemove', updateMouseAim);
+      draw();
+      animationId = requestAnimationFrame(animate);
+    }
+    
+    // ----- EVENT HANDLERS & INIT -----
+    function initEvents() {
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+      });
+      canvas.addEventListener('click', (e) => {
+        if (gameRunning) handleShoot(e);
+      });
+      document.getElementById('startBtn').addEventListener('click', () => {
+        resetAndStartGame();
+      });
+      document.getElementById('restartBtn').addEventListener('click', () => {
+        resetAndStartGame();
+      });
+    }
+    
+    // hide overlays initially but show menu, no game active.
+    function initialMenuState() {
+      gameRunning = false;
+      document.getElementById('menuOverlay').classList.remove('hidden');
+      document.getElementById('gameOverlay').classList.add('hidden');
+      // dummy spawn for preview? not needed.
+    }
+    
+    initEvents();
+    initialMenuState();
+    animate(); // start draw loop (always drawing)
+  })();
+</script>
+</body>
+</html>
